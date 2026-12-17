@@ -172,12 +172,15 @@ function renderStrip() {
   }));
 }
 
-// Små initialer for deltakerne, bare når ikke alle er med (middag er alltid for alle).
-function peopleDots(ev) {
+// Rundinger med forbokstav: fylt farge = med, nedtonet = ikke med. Middag er alltid for alle, så ingen rundinger der.
+function peopleDots(ev, small = false) {
+  if (ev.category === 'middag') return null;
   const all = st.me.people;
-  if (ev.category === 'middag' || !ev.people.length || ev.people.length >= all.length) return null;
   return h('div', { class: 'pdots', title: ev.people.join(', ') },
-    ev.people.map((n) => h('span', { class: 'pd sm', style: `background:${PCOL[all.indexOf(n) % PCOL.length]}` }, n[0])));
+    all.map((n, i) => h('span', {
+      class: `pd${small ? ' sm' : ''}${ev.people.includes(n) ? '' : ' off'}`,
+      style: ev.people.includes(n) ? `background:${PCOL[i % PCOL.length]}` : '',
+    }, n[0])));
 }
 
 function itemEl(ev) {
@@ -220,7 +223,7 @@ function renderOverview() {
   const box = $('#overview');
   box.replaceChildren(...st.days.map((iso, i) => {
     const lines = CATS.flatMap((c) => evFor(iso, c.id).map((e) => h('div', { class: `ov-line${e.done ? ' done' : ''}` },
-      h('span', {}, c.icon), e.time ? h('span', { class: 'time' }, e.time) : null, h('span', { class: 'tx' }, e.title), peopleDots(e))));
+      h('span', {}, c.icon), e.time ? h('span', { class: 'time' }, e.time) : null, h('span', { class: 'tx' }, e.title), peopleDots(e, true))));
     return h('button', { class: `ov-day${iso === todayIso() ? ' today' : ''}`, onclick: () => { setView('day'); goTo(i, false); } },
       h('h3', {}, dayTitle(iso), h('em', {}, dayHint(iso))),
       lines.length ? lines : h('div', { class: 'ov-none' }, 'Ingenting planlagt'));

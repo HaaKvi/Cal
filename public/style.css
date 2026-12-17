@@ -153,5 +153,9 @@ header h1 { font-size: 28px; line-height: 1.1; }
 .who button.on .pd { opacity: 1; }
 .pd { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; flex: none; }
 .pd.sm { width: 20px; height: 20px; font-size: 11px; }
+.pd.off { background: transparent; color: var(--muted); border: 1.5px dashed #cdb893; opacity: .55; }
+.pdots .pd { width: 24px; height: 24px; font-size: 12px; }
+.ov-line .pdots .pd { width: 20px; height: 20px; font-size: 11px; }
+.ov-line .pd.off { color: rgba(255,248,236,.55); border-color: rgba(255,248,236,.35); }
 .pdots { display: flex; gap: 3px; margin-top: 4px; }
 .ov-line .pdots { margin: 0 0 0 auto; align-self: center; }

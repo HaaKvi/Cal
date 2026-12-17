@@ -33,6 +33,7 @@ for (const part of (env.ALLOWED_EMAILS || '').split(',')) {
   const key = canon(addr);
   if (key) ALLOWED.set(key, { email: addr.toLowerCase(), name: name || addr.split('@')[0] });
 }
+const NAMES = [...ALLOWED.values()].map((p) => p.name);
 if (!ALLOWED.size) console.warn('ALLOWED_EMAILS er tom: ingen kan logge inn.');
 
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 });
@@ -73,6 +74,7 @@ async function migrate() {
       title TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', done BOOLEAN NOT NULL DEFAULT false,
       created_by TEXT NOT NULL DEFAULT '', updated_by TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    ALTER TABLE events ADD COLUMN IF NOT EXISTS people TEXT NOT NULL DEFAULT '';
     CREATE TABLE IF NOT EXISTS push_subs (
       endpoint TEXT PRIMARY KEY, email TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now());
@@ -125,6 +127,7 @@ const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const rowOut = (r) => ({
   id: r.id, day: r.day, category: r.category, title: r.title, time: r.time, done: r.done,
   createdBy: r.created_by, updatedBy: r.updated_by,
+  people: r.people ? r.people.split(',') : [],
 });
 const dayLabel = (d) => `${Number(d.slice(8))}. des`;
 
@@ -263,7 +266,7 @@ app.post('/api/logout', wrap(auth), wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/me', wrap(auth), (req, res) => res.json({ name: req.user.name, email: ALLOWED.get(canon(req.user.email)).email, first: FIRST_DAY, last: LAST_DAY }));
+app.get('/api/me', wrap(auth), (req, res) => res.json({ name: req.user.name, email: ALLOWED.get(canon(req.user.email)).email, first: FIRST_DAY, last: LAST_DAY, people: NAMES }));
 
 // ----- Hendelser -----
 app.get('/api/events', wrap(auth), wrap(async (req, res) => {
@@ -278,15 +281,20 @@ function parseEvent(b, partial = false) {
   if (!partial || 'title' in b) { out.title = clean(b.title, 120); if (!out.title) return null; }
   if (!partial || 'time' in b) { out.time = clean(b.time, 5); if (out.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(out.time)) return null; }
   if ('done' in b) out.done = !!b.done;
+  if ('people' in b) {
+    const ppl = NAMES.filter((n) => Array.isArray(b.people) && b.people.includes(n));
+    out.people = (ppl.length ? ppl : NAMES).join(',');
+  }
   return out;
 }
 
 app.post('/api/events', wrap(auth), wrap(async (req, res) => {
   const e = parseEvent(req.body || {});
   if (!e) return res.status(400).json({ error: 'Ugyldig innhold' });
+  if (e.category === 'middag' || e.people === undefined) e.people = NAMES.join(','); // middag er alltid for alle
   const r = (await q(
-    `INSERT INTO events(day,category,title,time,done,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING *`,
-    [e.day, e.category, e.title, e.time, !!e.done, req.user.name])).rows[0];
+    `INSERT INTO events(day,category,title,time,done,people,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$7) RETURNING *`,
+    [e.day, e.category, e.title, e.time, !!e.done, e.people, req.user.name])).rows[0];
   res.status(201).json(rowOut(r));
   changed(req.user, 'la til', r);
 }));
@@ -295,6 +303,7 @@ app.patch('/api/events/:id', wrap(auth), wrap(async (req, res) => {
   const id = Number(req.params.id);
   const e = parseEvent(req.body || {}, true);
   if (!Number.isInteger(id) || !e || !Object.keys(e).length) return res.status(400).json({ error: 'Ugyldig innhold' });
+  if (e.category === 'middag') e.people = NAMES.join(',');
   const cols = Object.keys(e);
   const sets = cols.map((c, i) => `${c}=$${i + 2}`).join(', ');
   const r = (await q(`UPDATE events SET ${sets}, updated_by=$${cols.length + 2}, updated_at=now() WHERE id=$1 RETURNING *`,
@@ -357,6 +366,7 @@ async function purge() {
 }
 await migrate();
 await seed();
+if (NAMES.length) await q(`UPDATE events SET people=$1 WHERE people=''`, [NAMES.join(',')]); // eksisterende ting: alle er med
 VAPID_PUBLIC = await initVapid();
 await purge();
 setInterval(() => purge().catch(console.error), 3600_000).unref();

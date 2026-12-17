@@ -7,7 +7,8 @@ const CATS = [
 const WD = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const WD3 = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
 
-const st = { me: null, events: [], days: [], idx: 0, view: 'day', editing: null, sheetCat: 'aktivitet', armed: false };
+const PCOL = ['#d7263d', '#2f9a5f', '#3b82c4', '#b8860b'];
+const st = { sheetPeople: [], me: null, events: [], days: [], idx: 0, view: 'day', editing: null, sheetCat: 'aktivitet', armed: false };
 
 // ---------- Hjelpere ----------
 function h(tag, props = {}, ...kids) {
@@ -171,6 +172,14 @@ function renderStrip() {
   }));
 }
 
+// Små initialer for deltakerne, bare når ikke alle er med (middag er alltid for alle).
+function peopleDots(ev) {
+  const all = st.me.people;
+  if (ev.category === 'middag' || !ev.people.length || ev.people.length >= all.length) return null;
+  return h('div', { class: 'pdots', title: ev.people.join(', ') },
+    ev.people.map((n) => h('span', { class: 'pd sm', style: `background:${PCOL[all.indexOf(n) % PCOL.length]}` }, n[0])));
+}
+
 function itemEl(ev) {
   return h('div', {
     class: `item${ev.done ? ' done' : ''}${!ev.done && ev.title.trim().endsWith('?') ? ' tentative' : ''}`,
@@ -179,7 +188,7 @@ function itemEl(ev) {
     onkeydown: (e) => { if (e.key === 'Enter') openSheet({ ev }); },
   },
     h('button', { class: 'tick', 'aria-label': ev.done ? 'Gjør uavklart' : 'Marker som avtalt', onclick: (e) => { e.stopPropagation(); toggleDone(ev); } }, '✓'),
-    h('div', { class: 'txt' }, h('div', { class: 't' }, ev.title), ev.updatedBy && ev.updatedBy !== 'Start' ? h('div', { class: 'by' }, ev.updatedBy) : null),
+    h('div', { class: 'txt' }, h('div', { class: 't' }, ev.title), peopleDots(ev), ev.updatedBy && ev.updatedBy !== 'Start' ? h('div', { class: 'by' }, ev.updatedBy) : null),
     ev.time ? h('span', { class: 'time' }, ev.time) : null);
 }
 
@@ -211,7 +220,7 @@ function renderOverview() {
   const box = $('#overview');
   box.replaceChildren(...st.days.map((iso, i) => {
     const lines = CATS.flatMap((c) => evFor(iso, c.id).map((e) => h('div', { class: `ov-line${e.done ? ' done' : ''}` },
-      h('span', {}, c.icon), e.time ? h('span', { class: 'time' }, e.time) : null, h('span', { class: 'tx' }, e.title))));
+      h('span', {}, c.icon), e.time ? h('span', { class: 'time' }, e.time) : null, h('span', { class: 'tx' }, e.title), peopleDots(e))));
     return h('button', { class: `ov-day${iso === todayIso() ? ' today' : ''}`, onclick: () => { setView('day'); goTo(i, false); } },
       h('h3', {}, dayTitle(iso), h('em', {}, dayHint(iso))),
       lines.length ? lines : h('div', { class: 'ov-none' }, 'Ingenting planlagt'));
@@ -260,10 +269,23 @@ async function toggleDone(ev) {
   catch (err) { ev.done = prev; render(); toast(err.message); }
 }
 
+function drawWho() {
+  $('#whoBox').hidden = st.sheetCat === 'middag';
+  const all = st.me.people;
+  $('#who').replaceChildren(...all.map((n, i) => h('button', {
+    type: 'button', class: st.sheetPeople.includes(n) ? 'on' : '', 'aria-pressed': String(st.sheetPeople.includes(n)),
+    onclick: () => {
+      const on = st.sheetPeople.includes(n);
+      if (on && st.sheetPeople.length === 1) return; // minst én må være med
+      st.sheetPeople = on ? st.sheetPeople.filter((x) => x !== n) : all.filter((x) => st.sheetPeople.includes(x) || x === n);
+      drawWho();
+    },
+  }, h('span', { class: 'pd', style: `background:${PCOL[i % PCOL.length]}` }, n[0]), n)));
+}
 function drawCatSeg() {
   $('#catSeg').replaceChildren(...CATS.map((c) => h('button', {
     type: 'button', role: 'radio', class: st.sheetCat === c.id ? 'on' : '', 'aria-checked': String(st.sheetCat === c.id),
-    onclick: () => { st.sheetCat = c.id; drawCatSeg(); },
+    onclick: () => { st.sheetCat = c.id; drawCatSeg(); drawWho(); },
   }, h('span', {}, c.icon), c.label)));
 }
 function openSheet({ ev, day, category }) {
@@ -277,7 +299,8 @@ function openSheet({ ev, day, category }) {
   $('#fDone').checked = ev ? ev.done : false;
   const del = $('#delBtn'); del.hidden = !ev; del.textContent = 'Slett'; del.classList.remove('armed');
   $('.actions').classList.toggle('new', !ev);
-  drawCatSeg();
+  st.sheetPeople = ev && ev.people.length ? [...ev.people] : [...st.me.people];
+  drawCatSeg(); drawWho();
   $('#scrim').hidden = false; $('#sheet').hidden = false;
   if (!ev) setTimeout(() => $('#fTitle').focus(), 280);
 }
@@ -289,6 +312,7 @@ $('#fab').addEventListener('click', () => openSheet({ day: st.days[st.idx] }));
 $('#sheet').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = { day: $('#fDay').value, category: st.sheetCat, title: $('#fTitle').value, time: $('#fTime').value, done: $('#fDone').checked };
+  if (st.sheetCat !== 'middag') body.people = st.sheetPeople;
   if (!body.title.trim()) return;
   const wasEdit = st.editing;
   closeSheet();

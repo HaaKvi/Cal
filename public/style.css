@@ -144,3 +144,14 @@ header h1 { font-size: 28px; line-height: 1.1; }
   .fab { right: calc(50% - 340px); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- Deltakere ---- */
+.who { display: flex; gap: 8px; flex-wrap: wrap; }
+.who button { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; background: #fff; border: 2px solid var(--line); font-weight: 700; color: var(--ink); min-height: 46px; }
+.who button .pd { opacity: .35; }
+.who button.on { background: var(--pine); border-color: var(--pine); color: var(--gold); }
+.who button.on .pd { opacity: 1; }
+.pd { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; flex: none; }
+.pd.sm { width: 20px; height: 20px; font-size: 11px; }
+.pdots { display: flex; gap: 3px; margin-top: 4px; }
+.ov-line .pdots { margin: 0 0 0 auto; align-self: center; }

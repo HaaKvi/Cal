@@ -38,12 +38,17 @@ if (!ALLOWED.size) console.warn('ALLOWED_EMAILS er tom: ingen kan logge inn.');
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 });
 const q = (text, params) => pool.query(text, params);
 
-const mailer = env.SMTP_HOST
+// Støtter både SMTP_* og BREVO_SMTP_LOGIN/BREVO_SMTP_KEY (som de andre basbeta-appene bruker).
+const SMTP_USER = env.SMTP_USER || env.BREVO_SMTP_LOGIN;
+const SMTP_PASS = env.SMTP_PASSWORD || env.BREVO_SMTP_KEY;
+const SMTP_HOST = env.SMTP_HOST || (SMTP_USER ? 'smtp-relay.brevo.com' : '');
+const SMTP_PORT = Number(env.SMTP_PORT) || 587;
+const mailer = SMTP_HOST
   ? nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: Number(env.SMTP_PORT) || 587,
-      secure: Number(env.SMTP_PORT) === 465,
-      auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_PORT === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
       connectionTimeout: 10000,
       greetingTimeout: 10000,
       socketTimeout: 10000,
@@ -209,7 +214,7 @@ app.post('/api/login/start', wrap(async (req, res) => {
     if (mailer) {
       try {
         await mailer.sendMail({
-          from: env.MAIL_FROM || env.SMTP_USER,
+          from: env.MAIL_FROM || SMTP_USER,
           to: person.email,
           subject: `Koden din til julekalenderen: ${code}`,
           text: `Hei ${person.name}!\n\nKoden din er ${code}. Den gjelder i 10 minutter.\n\nGod jul! 🎄`,
@@ -225,7 +230,7 @@ app.post('/api/login/start', wrap(async (req, res) => {
     } else if (!PROD && env.DEV_LOG_CODES === '1') {
       console.log(`[dev] kode for ${person.email}: ${code}`);
     } else {
-      console.error('SMTP_HOST er ikke satt, kan ikke sende kode.');
+      console.error('Ingen SMTP-oppsett (SMTP_HOST eller BREVO_SMTP_LOGIN), kan ikke sende kode.');
       return res.status(500).json({ error: 'E-post er ikke satt opp.' });
     }
   }

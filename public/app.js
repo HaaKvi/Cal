@@ -164,7 +164,7 @@ function renderStrip() {
     return h('button', {
       class: `chip${i === st.idx ? ' on' : ''}${iso === todayIso() ? ' today' : ''}`,
       'data-i': i, 'aria-label': dayTitle(iso),
-      onclick: () => goTo(i),
+      onclick: () => { const was = st.view; if (was !== 'day') setView('day'); goTo(i, was === 'day'); },
     },
       iso === '2026-12-24' ? h('span', { class: 'mark' }, '🎄') : null,
       h('small', {}, WD3[d.getDay()]), h('b', {}, d.getDate()),

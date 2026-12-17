@@ -213,7 +213,7 @@ app.post('/api/login/start', wrap(async (req, res) => {
     await q(`INSERT INTO otp_codes(email, code_hash, expires_at) VALUES($1,$2, now() + interval '10 minutes')`, [key, await bcrypt.hash(code, 10)]);
     if (mailer) {
       try {
-        await mailer.sendMail({
+        const info = await mailer.sendMail({
           from: env.MAIL_FROM || SMTP_USER,
           to: person.email,
           subject: `Koden din til julekalenderen: ${code}`,
@@ -223,6 +223,7 @@ app.post('/api/login/start', wrap(async (req, res) => {
             <p style="font-size:38px;letter-spacing:8px;font-weight:bold;color:#f2c14e;margin:12px 0">${code}</p>
             <p style="opacity:.8">Koden gjelder i 10 minutter.</p></div>`,
         });
+        console.log(`Kode sendt: accepted=${info.accepted?.length || 0} rejected=${info.rejected?.length || 0} svar=${info.response}`);
       } catch (err) {
         console.error('E-postsending feilet:', err.message);
         return res.status(500).json({ error: 'Kunne ikke sende e-post. Prøv igjen.' });

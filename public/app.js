@@ -377,6 +377,8 @@ async function boot() {
   $('#pager').replaceChildren();
   try { await load(); } catch {}
   goTo(st.idx, false);
+  // Oversikt er standard. Åpnes appen fra et push-varsel (?day=...), vis den dagen.
+  setView(new URLSearchParams(location.search).has('day') ? 'day' : 'overview');
   connect(); refreshBell();
 }
 

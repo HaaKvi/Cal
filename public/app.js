@@ -220,7 +220,7 @@ function renderPager() {
 }
 
 function renderOverview() {
-  const box = $('#overview');
+  const box = $('#overview'), keep = box.scrollTop;
   box.replaceChildren(...st.days.map((iso, i) => {
     const lines = CATS.flatMap((c) => evFor(iso, c.id).map((e) => h('div', { class: `ov-line${e.done ? ' done' : ''}` },
       h('span', {}, c.icon), e.time ? h('span', { class: 'time' }, e.time) : null, h('span', { class: 'tx' }, e.title), peopleDots(e, true))));
@@ -228,6 +228,7 @@ function renderOverview() {
       h('h3', {}, dayTitle(iso), h('em', {}, dayHint(iso))),
       lines.length ? lines : h('div', { class: 'ov-none' }, 'Ingenting planlagt'));
   }));
+  box.scrollTop = keep;
 }
 
 function render() {
@@ -256,10 +257,30 @@ $('#pager').addEventListener('scroll', () => {
 }, { passive: true });
 addEventListener('resize', () => { const p = $('#pager'); p.scrollTo({ left: st.idx * p.clientWidth }); });
 
+// Oversikten: dagstripen følger dagen som står øverst mens du blar.
+let ovLock = 0, ovRaf = 0;
+function scrollOverviewTo(i) {
+  const box = $('#overview'), card = box.children[i];
+  if (!card) return;
+  ovLock = Date.now() + 250;
+  box.scrollTop = card.offsetTop - 8;
+}
+$('#overview').addEventListener('scroll', () => {
+  if (ovRaf || Date.now() < ovLock) return;
+  ovRaf = requestAnimationFrame(() => {
+    ovRaf = 0;
+    const box = $('#overview'), top = box.getBoundingClientRect().top;
+    let i = [...box.children].findIndex((c) => c.getBoundingClientRect().bottom > top + 40);
+    if (i < 0 || box.scrollTop + box.clientHeight >= box.scrollHeight - 2) i = box.children.length - 1;
+    if (i !== st.idx) { st.idx = i; highlightChip(); }
+  });
+}, { passive: true });
+
 function setView(v) {
   st.view = v;
   $('#dayView').hidden = v !== 'day'; $('#overview').hidden = v !== 'overview';
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  if (v === 'overview') requestAnimationFrame(() => scrollOverviewTo(st.idx));
   if (v === 'day') requestAnimationFrame(() => { const p = $('#pager'); p.scrollTo({ left: st.idx * p.clientWidth }); });
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));

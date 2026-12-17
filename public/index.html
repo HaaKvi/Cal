@@ -1,60 +1,97 @@
 <!DOCTYPE html>
-<html lang="no">
+<html lang="nb">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Det virker</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #f6f1e6;
-      color: #201b14;
-      font-family: Georgia, 'Times New Roman', serif;
-      line-height: 1.7;
-      padding: 24px;
-    }
-    main {
-      max-width: 560px;
-    }
-    .eyebrow {
-      font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #8a6a37;
-      margin-bottom: 18px;
-    }
-    h1 {
-      font-size: clamp(28px, 5vw, 40px);
-      font-weight: 400;
-      letter-spacing: -0.02em;
-      margin-bottom: 20px;
-    }
-    p {
-      font-size: 16px;
-      color: #6b6152;
-      margin-bottom: 14px;
-    }
-    code {
-      background: rgba(138,106,55,0.1);
-      color: #201b14;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-family: 'Courier New', monospace;
-      font-size: 14px;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f3b2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Julen" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <title>Julen 2026</title>
 </head>
 <body>
-  <main>
-    <p class="eyebrow">basbeta.no</p>
-    <h1>Det virker.</h1>
-    <p>Denne siden kommer fra <code>basbeta-bootstrap</code>. Ser du dette i nettleseren, betyr det at Coolify bygger og deployer prosjektet riktig, med domene og SSL på plass.</p>
-    <p>Nå kan du bytte ut denne siden (<code>public/index.html</code>) og resten av oppsettet med det faktiske prosjektet.</p>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div id="lights" aria-hidden="true"></div>
+
+  <!-- Innlogging -->
+  <main id="login" class="screen" hidden>
+    <div class="login-card">
+      <div class="big-tree">🎄</div>
+      <h1>Julen 2026</h1>
+      <p class="sub">Vår lille julekalender</p>
+      <form id="emailForm" autocomplete="on">
+        <label for="email">Gmail-adressen din</label>
+        <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="navn@gmail.com" required />
+        <button class="btn primary" type="submit">Send meg en kode</button>
+      </form>
+      <form id="codeForm" hidden>
+        <label for="code">Skriv inn koden fra e-posten</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" pattern="[0-9]*" />
+        <button class="btn primary" type="submit">Logg inn</button>
+        <button class="btn ghost" type="button" id="backBtn">Bruk en annen adresse</button>
+      </form>
+      <p id="loginMsg" class="msg" role="status"></p>
+    </div>
   </main>
+
+  <!-- Appen -->
+  <div id="app" class="screen" hidden>
+    <header>
+      <div class="title-row">
+        <div>
+          <h1>Julen 2026</h1>
+          <div id="countdown" class="countdown"></div>
+        </div>
+        <button id="bellBtn" class="icon-btn" aria-label="Varsler">🔔</button>
+        <button id="menuBtn" class="icon-btn avatar" aria-label="Meny"></button>
+      </div>
+      <nav id="strip" class="strip" aria-label="Dager"></nav>
+    </header>
+
+    <section id="dayView" class="view">
+      <div id="pager" class="pager"></div>
+    </section>
+    <section id="overview" class="view" hidden></section>
+
+    <button id="fab" class="fab" aria-label="Legg til">＋</button>
+
+    <nav class="tabs">
+      <button data-view="day" class="on"><span>📅</span>Dag</button>
+      <button data-view="overview"><span>🎁</span>Oversikt</button>
+    </nav>
+  </div>
+
+  <!-- Legg til / rediger -->
+  <div id="scrim" class="scrim" hidden></div>
+  <form id="sheet" class="sheet" hidden>
+    <div class="grab"></div>
+    <h2 id="sheetTitle">Ny ting</h2>
+    <div class="seg" id="catSeg" role="radiogroup" aria-label="Type"></div>
+    <label for="fTitle">Hva?</label>
+    <input id="fTitle" maxlength="120" autocomplete="off" placeholder="F.eks. Pinnekjøtt hos mormor" required />
+    <div class="row2">
+      <div><label for="fDay">Dag</label><select id="fDay"></select></div>
+      <div><label for="fTime">Klokkeslett</label><input id="fTime" type="time" /></div>
+    </div>
+    <label class="check"><input id="fDone" type="checkbox" /><span>Avtalt og klart ✓</span></label>
+    <div class="actions">
+      <button type="button" id="delBtn" class="btn danger">Slett</button>
+      <button type="submit" class="btn primary">Lagre</button>
+    </div>
+  </form>
+
+  <!-- Meny -->
+  <div id="menu" class="menu" hidden>
+    <div id="menuWho"></div>
+    <button id="logoutBtn" class="btn ghost">Logg ut</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/app.js" type="module"></script>
 </body>
 </html>
